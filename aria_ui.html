@@ -3,1031 +3,472 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ARIA — AI Voice Assistant</title>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<title>ARIA — Voice Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg:        #080810;
-    --bg2:       #0d0d1a;
-    --bg3:       #12122a;
-    --purple:    #8b5cf6;
-    --purple2:   #a78bfa;
-    --purple3:   #c4b5fd;
-    --pink:      #ec4899;
-    --cyan:      #22d3ee;
-    --green:     #10b981;
-    --yellow:    #f59e0b;
-    --red:       #ef4444;
-    --text:      #e2e8f0;
-    --text2:     #94a3b8;
-    --border:    rgba(139,92,246,0.25);
-    --glow:      0 0 20px rgba(139,92,246,0.4);
-    --glow2:     0 0 40px rgba(139,92,246,0.2);
-  }
-
-  * { margin:0; padding:0; box-sizing:border-box; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Rajdhani', sans-serif;
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* ── animated background grid ── */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(139,92,246,0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(139,92,246,0.04) 1px, transparent 1px);
-    background-size: 40px 40px;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  /* ── scanline overlay ── */
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 2px,
-      rgba(0,0,0,0.08) 2px,
-      rgba(0,0,0,0.08) 4px
-    );
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .container {
-    position: relative;
-    z-index: 1;
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 20px;
-  }
-
-  /* ── HEADER ── */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 24px;
-    background: rgba(13,13,26,0.8);
-    backdrop-filter: blur(12px);
-    border-radius: 12px;
-    border: 1px solid var(--border);
-  }
-
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .logo-ring {
-    width: 44px; height: 44px;
-    border-radius: 50%;
-    border: 2px solid var(--purple);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: var(--glow);
-    animation: pulse-ring 2s ease-in-out infinite;
-  }
-
-  .logo-ring svg { width: 22px; height: 22px; fill: var(--purple2); }
-
-  @keyframes pulse-ring {
-    0%,100% { box-shadow: 0 0 12px rgba(139,92,246,0.4); }
-    50%      { box-shadow: 0 0 28px rgba(139,92,246,0.8); }
-  }
-
-  .logo-text {
-    font-family: 'Orbitron', monospace;
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: 4px;
-    background: linear-gradient(135deg, var(--purple2), var(--pink));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .logo-sub {
-    font-size: 11px;
-    color: var(--text2);
-    letter-spacing: 2px;
-    font-family: 'Share Tech Mono', monospace;
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-  }
-
-  .live-badge {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 11px;
-    color: var(--green);
-    letter-spacing: 1px;
-  }
-
-  .live-dot {
-    width: 8px; height: 8px;
-    background: var(--green);
-    border-radius: 50%;
-    animation: blink 1.2s ease-in-out infinite;
-  }
-
-  @keyframes blink {
-    0%,100% { opacity: 1; }
-    50%      { opacity: 0.2; }
-  }
-
-  .clock {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 13px;
-    color: var(--text2);
-    letter-spacing: 1px;
-  }
-
-  /* ── MAIN GRID ── */
-  .grid {
-    display: grid;
-    grid-template-columns: 340px 1fr 300px;
-    grid-template-rows: auto auto;
-    gap: 16px;
-  }
-
-  /* ── CARDS ── */
-  .card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 20px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color 0.3s;
-  }
-
-  .card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, var(--purple), transparent);
-    opacity: 0.6;
-  }
-
-  .card:hover {
-    border-color: rgba(139,92,246,0.5);
-  }
-
-  .card-label {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 3px;
-    color: var(--purple2);
-    text-transform: uppercase;
-    margin-bottom: 14px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .card-label::before {
-    content: '';
-    width: 16px; height: 1px;
-    background: var(--purple);
-  }
-
-  /* ── ARIA STATUS ── */
-  .status-card {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .status-orb-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 20px;
-    padding: 10px 0;
-  }
-
-  .status-orb {
-    width: 120px; height: 120px;
-    border-radius: 50%;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-
-  .orb-core {
-    width: 80px; height: 80px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, var(--purple2), var(--purple), #4c1d95);
-    box-shadow: 0 0 30px rgba(139,92,246,0.6), inset 0 0 20px rgba(255,255,255,0.1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Orbitron', monospace;
-    font-size: 20px;
-    font-weight: 900;
-    color: white;
-    animation: orb-breathe 3s ease-in-out infinite;
-  }
-
-  @keyframes orb-breathe {
-    0%,100% { transform: scale(1); box-shadow: 0 0 30px rgba(139,92,246,0.6); }
-    50%      { transform: scale(1.06); box-shadow: 0 0 50px rgba(139,92,246,0.9); }
-  }
-
-  .orb-ring1 {
-    position: absolute;
-    width: 100px; height: 100px;
-    border-radius: 50%;
-    border: 1px solid rgba(139,92,246,0.3);
-    animation: ring-spin 8s linear infinite;
-  }
-
-  .orb-ring2 {
-    position: absolute;
-    width: 120px; height: 120px;
-    border-radius: 50%;
-    border: 1px solid rgba(167,139,250,0.15);
-    animation: ring-spin 12s linear infinite reverse;
-  }
-
-  .orb-ring1::after, .orb-ring2::after {
-    content: '';
-    position: absolute;
-    width: 6px; height: 6px;
-    background: var(--purple2);
-    border-radius: 50%;
-    top: -3px; left: 50%;
-    transform: translateX(-50%);
-    box-shadow: 0 0 8px var(--purple);
-  }
-
-  @keyframes ring-spin {
-    from { transform: rotate(0deg); }
-    to   { transform: rotate(360deg); }
-  }
-
-  .status-text {
-    font-family: 'Orbitron', monospace;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 2px;
-    color: var(--purple2);
-    text-align: center;
-  }
-
-  .status-text.listening { color: var(--cyan); animation: status-pulse 1s ease-in-out infinite; }
-  .status-text.speaking  { color: var(--pink); animation: status-pulse 0.6s ease-in-out infinite; }
-  .status-text.thinking  { color: var(--yellow); animation: status-pulse 1.5s ease-in-out infinite; }
-  .status-text.idle      { color: var(--text2); }
-
-  @keyframes status-pulse {
-    0%,100% { opacity: 1; }
-    50%      { opacity: 0.4; }
-  }
-
-  /* ── sound wave bars ── */
-  .wave-bars {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    height: 32px;
-  }
-
-  .bar {
-    width: 4px;
-    background: var(--purple);
-    border-radius: 2px;
-    animation: wave 1.2s ease-in-out infinite;
-    opacity: 0.3;
-  }
-
-  .bar.active { opacity: 1; }
-
-  .bar:nth-child(1)  { animation-delay: 0s;    height: 8px; }
-  .bar:nth-child(2)  { animation-delay: 0.1s;  height: 16px; }
-  .bar:nth-child(3)  { animation-delay: 0.2s;  height: 24px; }
-  .bar:nth-child(4)  { animation-delay: 0.3s;  height: 32px; }
-  .bar:nth-child(5)  { animation-delay: 0.4s;  height: 24px; }
-  .bar:nth-child(6)  { animation-delay: 0.5s;  height: 16px; }
-  .bar:nth-child(7)  { animation-delay: 0.6s;  height: 8px; }
-  .bar:nth-child(8)  { animation-delay: 0.5s;  height: 16px; }
-  .bar:nth-child(9)  { animation-delay: 0.4s;  height: 24px; }
-  .bar:nth-child(10) { animation-delay: 0.3s;  height: 32px; }
-  .bar:nth-child(11) { animation-delay: 0.2s;  height: 24px; }
-  .bar:nth-child(12) { animation-delay: 0.1s;  height: 16px; }
-  .bar:nth-child(13) { animation-delay: 0s;    height: 8px; }
-
-  @keyframes wave {
-    0%,100% { transform: scaleY(0.3); }
-    50%      { transform: scaleY(1); }
-  }
-
-  /* ── CAMERA FEED ── */
-  .camera-card {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-
-  .camera-wrap {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 4/3;
-    background: #050508;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-
-  #camera-feed {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .camera-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  /* corner brackets */
-  .corner {
-    position: absolute;
-    width: 24px; height: 24px;
-    border-color: var(--purple2);
-    border-style: solid;
-    opacity: 0.8;
-  }
-  .corner-tl { top:8px; left:8px;  border-width: 2px 0 0 2px; }
-  .corner-tr { top:8px; right:8px; border-width: 2px 2px 0 0; }
-  .corner-bl { bottom:8px; left:8px;  border-width: 0 0 2px 2px; }
-  .corner-br { bottom:8px; right:8px; border-width: 0 2px 2px 0; }
-
-  .emotion-badge {
-    position: absolute;
-    bottom: 12px;
-    left: 12px;
-    background: rgba(8,8,16,0.85);
-    border: 1px solid var(--purple);
-    border-radius: 8px;
-    padding: 6px 12px;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 12px;
-    color: var(--purple2);
-    letter-spacing: 1px;
-    backdrop-filter: blur(8px);
-  }
-
-  .presence-badge {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    background: rgba(8,8,16,0.85);
-    border-radius: 8px;
-    padding: 5px 10px;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 1px;
-    backdrop-filter: blur(8px);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .presence-dot {
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: var(--green);
-  }
-
-  .presence-dot.away { background: var(--red); }
-
-  /* scan line across camera */
-  .scan-line {
-    position: absolute;
-    left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, rgba(139,92,246,0.6), transparent);
-    animation: scan 3s linear infinite;
-    opacity: 0.5;
-  }
-
-  @keyframes scan {
-    0%   { top: 0%; }
-    100% { top: 100%; }
-  }
-
-  /* no camera state */
-  .no-camera {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    gap: 12px;
-    color: var(--text2);
-  }
-
-  .no-camera svg { opacity: 0.3; }
-
-  /* ── RESPONSE CARD ── */
-  .response-card {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .response-box {
-    background: var(--bg3);
-    border-radius: 10px;
-    padding: 16px;
-    min-height: 120px;
-    border: 1px solid rgba(139,92,246,0.15);
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--text);
-    font-weight: 500;
-    position: relative;
-  }
-
-  .response-box.typing::after {
-    content: '▋';
-    animation: cursor-blink 0.8s step-end infinite;
-    color: var(--purple2);
-    margin-left: 2px;
-  }
-
-  @keyframes cursor-blink {
-    0%,100% { opacity: 1; }
-    50%      { opacity: 0; }
-  }
-
-  /* ── COMMAND CARD ── */
-  .command-card {
-    grid-column: 3;
-    grid-row: 2;
-  }
-
-  .command-box {
-    background: var(--bg3);
-    border-radius: 10px;
-    padding: 14px 16px;
-    border: 1px solid rgba(34,211,238,0.15);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 13px;
-    color: var(--cyan);
-    letter-spacing: 0.5px;
-    min-height: 48px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .command-box::before {
-    content: '>';
-    color: var(--purple2);
-    font-size: 16px;
-    flex-shrink: 0;
-  }
-
-  /* ── METRICS CARD ── */
-  .metrics-card {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .metrics-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .metric {
-    background: var(--bg3);
-    border-radius: 10px;
-    padding: 12px;
-    border: 1px solid var(--border);
-    text-align: center;
-  }
-
-  .metric-value {
-    font-family: 'Orbitron', monospace;
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--purple2);
-    line-height: 1;
-    margin-bottom: 4px;
-  }
-
-  .metric-value.fast  { color: var(--green); }
-  .metric-value.mid   { color: var(--yellow); }
-  .metric-value.slow  { color: var(--red); }
-
-  .metric-label {
-    font-size: 10px;
-    color: var(--text2);
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    font-family: 'Share Tech Mono', monospace;
-  }
-
-  /* response time bar */
-  .time-bar-wrap {
-    margin-top: 12px;
-    background: var(--bg3);
-    border-radius: 10px;
-    padding: 12px;
-    border: 1px solid var(--border);
-  }
-
-  .time-bar-label {
-    display: flex;
-    justify-content: space-between;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    color: var(--text2);
-    margin-bottom: 8px;
-    letter-spacing: 1px;
-  }
-
-  .time-bar {
-    height: 6px;
-    background: rgba(139,92,246,0.15);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-
-  .time-bar-fill {
-    height: 100%;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--green), var(--purple));
-    transition: width 0.5s ease, background 0.5s ease;
-    width: 0%;
-  }
-
-  /* history log */
-  .history-wrap {
-    margin-top: 12px;
-    max-height: 120px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--purple) transparent;
-  }
-
-  .history-item {
-    display: flex;
-    gap: 8px;
-    padding: 5px 0;
-    border-bottom: 1px solid rgba(139,92,246,0.08);
-    font-size: 12px;
-    animation: fade-in 0.3s ease;
-  }
-
-  @keyframes fade-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .history-time {
-    font-family: 'Share Tech Mono', monospace;
-    color: var(--text2);
-    font-size: 10px;
-    flex-shrink: 0;
-    padding-top: 1px;
-  }
-
-  .history-text { color: var(--text); line-height: 1.4; }
-  .history-text.user { color: var(--cyan); }
-  .history-text.aria { color: var(--purple3); }
-
-  /* ── FOOTER ── */
-  footer {
-    margin-top: 16px;
-    text-align: center;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    color: rgba(139,92,246,0.3);
-    letter-spacing: 3px;
-    padding: 12px;
-    border-top: 1px solid var(--border);
-  }
-
-  /* ── responsive ── */
-  @media (max-width: 1100px) {
-    .grid {
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto auto auto;
-    }
-    .camera-card { grid-column: 1 / 3; grid-row: 1; }
-    .status-card { grid-column: 1; grid-row: 2; }
-    .metrics-card { grid-column: 2; grid-row: 2; }
-    .response-card { grid-column: 1; grid-row: 3; }
-    .command-card  { grid-column: 2; grid-row: 3; }
-  }
-
-  @media (max-width: 680px) {
-    .grid { grid-template-columns: 1fr; }
-    .camera-card, .status-card, .metrics-card,
-    .response-card, .command-card { grid-column: 1; grid-row: auto; }
-  }
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07090F;
+  --bg2:#0C0F1A;
+  --bg3:#111827;
+  --bg4:#1a2035;
+  --p:#6366F1;
+  --p2:#818CF8;
+  --p3:#A5B4FC;
+  --c:#06B6D4;
+  --c2:#22D3EE;
+  --g:#10B981;
+  --y:#F59E0B;
+  --r:#EF4444;
+  --pk:#EC4899;
+  --t:#F8FAFC;
+  --t2:#94A3B8;
+  --t3:#475569;
+  --b:rgba(99,102,241,0.15);
+  --b2:rgba(255,255,255,0.05);
+}
+body{background:var(--bg);color:var(--t);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 50% -20%,rgba(99,102,241,0.12),transparent);pointer-events:none;z-index:0}
+
+.wrap{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:0 24px;display:grid;grid-template-rows:64px 1fr 48px;min-height:100vh;gap:0}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--b2)}
+.nav-left{display:flex;align-items:center;gap:12px}
+.logo-mark{width:32px;height:32px;background:linear-gradient(135deg,var(--p),var(--c));border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex-shrink:0;box-shadow:0 0 16px rgba(99,102,241,0.4)}
+.logo-name{font-size:15px;font-weight:600;letter-spacing:-0.3px}
+.logo-name span{color:var(--p2)}
+.nav-divider{width:1px;height:16px;background:var(--b2)}
+.nav-tag{font-size:11px;color:var(--t3);letter-spacing:0.5px}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-status{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--g);letter-spacing:0.3px}
+.status-dot{width:6px;height:6px;background:var(--g);border-radius:50%;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.nav-time{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)}
+
+/* MAIN */
+main{display:grid;grid-template-columns:260px 1fr 280px;gap:16px;padding:16px 0;align-items:start}
+
+/* PANELS */
+.panel{display:flex;flex-direction:column;gap:12px}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--b2);border-radius:16px;padding:16px;position:relative;overflow:hidden}
+.card::after{content:'';position:absolute;top:0;left:20px;right:20px;height:1px;background:linear-gradient(90deg,transparent,rgba(99,102,241,0.3),transparent)}
+.card-hd{font-size:10px;font-weight:600;letter-spacing:2px;color:var(--t3);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.card-hd-dot{width:5px;height:5px;border-radius:50%;background:var(--p);flex-shrink:0}
+
+/* ARIA ORB */
+.orb-section{display:flex;flex-direction:column;align-items:center;gap:16px;padding:12px 0}
+.orb-container{width:110px;height:110px;position:relative;display:flex;align-items:center;justify-content:center}
+.orb{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--p),#3730A3);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#fff;box-shadow:0 0 28px rgba(99,102,241,0.5);animation:breathe 3s ease-in-out infinite;transition:all 0.4s}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.orb-ring{position:absolute;border-radius:50%;border:1px solid}
+.r1{width:90px;height:90px;border-color:rgba(99,102,241,0.25);animation:spin 10s linear infinite}
+.r2{width:110px;height:110px;border-color:rgba(6,182,212,0.15);animation:spin 16s linear infinite reverse}
+.r1::after,.r2::after{content:'';position:absolute;width:6px;height:6px;border-radius:50%;top:-3px;left:50%;transform:translateX(-50%)}
+.r1::after{background:var(--p2);box-shadow:0 0 6px var(--p)}
+.r2::after{background:var(--c);box-shadow:0 0 6px var(--c)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb-label{font-size:12px;font-weight:600;letter-spacing:2.5px;color:var(--p2);text-align:center;transition:color 0.3s}
+.orb-label.listening{color:var(--c2);animation:fade 0.8s ease-in-out infinite alternate}
+.orb-label.speaking{color:var(--pk);animation:fade 0.5s ease-in-out infinite alternate}
+.orb-label.thinking{color:var(--y);animation:fade 1.2s ease-in-out infinite alternate}
+@keyframes fade{from{opacity:1}to{opacity:0.4}}
+
+/* WAVE */
+.wave{display:flex;align-items:center;gap:2.5px;height:24px}
+.wb{width:2.5px;border-radius:2px;background:var(--p2);animation:wave 1.3s ease-in-out infinite;opacity:0.2;transition:background 0.3s}
+.wb.on{opacity:1}
+.wb:nth-child(1){height:5px;animation-delay:0s}
+.wb:nth-child(2){height:10px;animation-delay:.07s}
+.wb:nth-child(3){height:18px;animation-delay:.14s}
+.wb:nth-child(4){height:22px;animation-delay:.21s}
+.wb:nth-child(5){height:18px;animation-delay:.28s}
+.wb:nth-child(6){height:10px;animation-delay:.35s}
+.wb:nth-child(7){height:5px;animation-delay:.42s}
+.wb:nth-child(8){height:10px;animation-delay:.35s}
+.wb:nth-child(9){height:18px;animation-delay:.28s}
+.wb:nth-child(10){height:22px;animation-delay:.21s}
+.wb:nth-child(11){height:18px;animation-delay:.14s}
+.wb:nth-child(12){height:10px;animation-delay:.07s}
+.wb:nth-child(13){height:5px;animation-delay:0s}
+@keyframes wave{0%,100%{transform:scaleY(0.2)}50%{transform:scaleY(1)}}
+
+/* METRICS */
+.mbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.m{background:var(--bg3);border:1px solid var(--b2);border-radius:12px;padding:12px;text-align:center}
+.mv{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:500;color:var(--p2);line-height:1;margin-bottom:5px;transition:color 0.3s}
+.mv.fast{color:var(--g)}.mv.mid{color:var(--y)}.mv.slow{color:var(--r)}
+.ml{font-size:9px;font-weight:600;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase}
+.sbar{margin-top:10px;background:var(--bg3);border:1px solid var(--b2);border-radius:12px;padding:12px}
+.sbar-hd{display:flex;justify-content:space-between;font-size:9px;font-weight:600;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase;margin-bottom:8px}
+.sbar-track{height:4px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden}
+.sbar-fill{height:100%;border-radius:2px;width:0;background:linear-gradient(90deg,var(--g),var(--c));transition:width .6s,background .4s}
+
+/* MODULE PILLS */
+.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mod{background:var(--bg3);border:1px solid var(--b2);border-radius:10px;padding:8px 4px;text-align:center;font-size:9px;font-weight:600;letter-spacing:1px;color:var(--t3);text-transform:uppercase;transition:all .25s}
+.mod.active{border-color:var(--p);color:var(--p2);background:rgba(99,102,241,0.08)}
+
+/* CENTER */
+.center-panel{display:flex;flex-direction:column;gap:12px}
+
+/* CAMERA */
+.cam-card{padding:0;overflow:hidden}
+.cam-header{padding:14px 16px;border-bottom:1px solid var(--b2);display:flex;align-items:center;justify-content:space-between}
+.cam-header .card-hd{margin:0}
+.cam-body{position:relative;width:100%;aspect-ratio:16/9;background:#040608}
+#cf{width:100%;height:100%;object-fit:cover;display:block}
+.cam-ui{position:absolute;inset:0;pointer-events:none}
+/* corners */
+.co{position:absolute;width:18px;height:18px;border-color:rgba(99,102,241,0.5);border-style:solid}
+.co.tl{top:10px;left:10px;border-width:2px 0 0 2px}
+.co.tr{top:10px;right:10px;border-width:2px 2px 0 0}
+.co.bl{bottom:10px;left:10px;border-width:0 0 2px 2px}
+.co.br{bottom:10px;right:10px;border-width:0 2px 2px 0}
+/* scan */
+.scan{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(99,102,241,0.4),transparent);animation:scan 4s linear infinite}
+@keyframes scan{0%{top:0%;opacity:0}5%{opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+/* badges */
+.emo-badge{position:absolute;bottom:12px;left:12px;background:rgba(7,9,15,0.85);border:1px solid rgba(99,102,241,0.35);border-radius:8px;padding:5px 10px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--p2);backdrop-filter:blur(8px);transition:all .3s}
+.pre-badge{position:absolute;top:12px;right:12px;background:rgba(7,9,15,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:4px 10px;font-size:10px;font-weight:500;color:var(--t2);backdrop-filter:blur(8px);display:flex;align-items:center;gap:6px}
+.pre-dot{width:6px;height:6px;border-radius:50%;background:var(--g);flex-shrink:0}
+.pre-dot.away{background:var(--r)}
+.no-cam{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--t3);font-size:11px;letter-spacing:1px}
+
+/* LOG */
+.log-scroll{max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(99,102,241,0.3) transparent}
+.log-item{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.03);animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.lt{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--t3);flex-shrink:0;padding-top:2px;width:34px}
+.lx{font-size:11px;line-height:1.5;color:var(--t2)}
+.lx.u{color:var(--c2)}.lx.a{color:var(--p3)}
+
+/* RIGHT */
+.resp-box{background:var(--bg3);border:1px solid var(--b2);border-radius:12px;padding:14px;min-height:120px;font-size:14px;line-height:1.7;color:var(--t);font-weight:400;position:relative}
+.resp-box.typing::after{content:'▋';color:var(--p2);animation:cblink .8s step-end infinite;margin-left:1px}
+@keyframes cblink{0%,100%{opacity:1}50%{opacity:0}}
+.cmd-box{background:var(--bg3);border:1px solid rgba(6,182,212,0.15);border-radius:12px;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--c2);min-height:44px;display:flex;align-items:center;gap:10px}
+.cmd-sym{color:var(--p2);font-size:14px;flex-shrink:0}
+
+/* FOOTER */
+footer{border-top:1px solid var(--b2);display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--t3);letter-spacing:0.3px}
+footer a{color:var(--p3);text-decoration:none;transition:color .2s}
+footer a:hover{color:var(--p)}
+
+@media(max-width:1100px){main{grid-template-columns:240px 1fr 260px}}
+@media(max-width:900px){main{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}.center-panel{grid-column:1/3}.panel:first-child,.panel:last-child{grid-column:span 1}}
+@media(max-width:600px){main{grid-template-columns:1fr}.panel,.center-panel{grid-column:1}}
 </style>
 </head>
 <body>
-<div class="container">
+<div class="wrap">
 
-  <!-- HEADER -->
-  <header>
-    <div class="logo">
-      <div class="logo-ring">
-        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm0 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm0 14.5c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
-      </div>
-      <div>
-        <div class="logo-text">ARIA</div>
-        <div class="logo-sub">AI VOICE ASSISTANT · VISUALLY IMPAIRED</div>
-      </div>
-    </div>
-    <div class="header-right">
-      <div class="live-badge">
-        <div class="live-dot"></div>
-        SYSTEM ONLINE
-      </div>
-      <div class="clock" id="clock">--:-- --</div>
-    </div>
-  </header>
+<!-- NAV -->
+<nav>
+  <div class="nav-left">
+    <div class="logo-mark">A</div>
+    <div class="logo-name">ARIA <span>AI</span></div>
+    <div class="nav-divider"></div>
+    <div class="nav-tag">Voice Assistant for Visually Impaired</div>
+  </div>
+  <div class="nav-right">
+    <div class="nav-status"><div class="status-dot"></div>ONLINE</div>
+    <div class="nav-time" id="clock">--:--:--</div>
+  </div>
+</nav>
 
-  <!-- MAIN GRID -->
-  <div class="grid">
+<!-- MAIN -->
+<main>
 
-    <!-- STATUS CARD -->
-    <div class="card status-card">
-      <div class="card-label">ARIA STATUS</div>
-      <div class="status-orb-wrap">
-        <div class="status-orb">
-          <div class="orb-ring2"></div>
-          <div class="orb-ring1"></div>
-          <div class="orb-core">A</div>
+  <!-- LEFT -->
+  <div class="panel">
+    <div class="card">
+      <div class="card-hd"><span>ARIA STATUS</span><div class="card-hd-dot"></div></div>
+      <div class="orb-section">
+        <div class="orb-container">
+          <div class="orb-ring r2"></div>
+          <div class="orb-ring r1"></div>
+          <div class="orb" id="orb">A</div>
         </div>
-        <div class="status-text idle" id="status-text">STANDBY</div>
-        <div class="wave-bars" id="wave-bars">
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div>
+        <div class="orb-label" id="ol">STANDBY</div>
+        <div class="wave" id="wave">
+          <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+          <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+          <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+          <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+          <div class="wb"></div>
         </div>
       </div>
     </div>
 
-    <!-- CAMERA CARD -->
-    <div class="card camera-card">
-      <div class="card-label">LIVE VISION · EMOTION DETECTION</div>
-      <div class="camera-wrap">
-        <video id="camera-feed" autoplay muted playsinline></video>
-        <canvas id="camera-canvas" style="display:none"></canvas>
-        <div class="camera-overlay">
-          <div class="corner corner-tl"></div>
-          <div class="corner corner-tr"></div>
-          <div class="corner corner-bl"></div>
-          <div class="corner corner-br"></div>
-          <div class="scan-line"></div>
-          <div class="emotion-badge" id="emotion-badge">😐 NEUTRAL</div>
-          <div class="presence-badge" id="presence-badge">
-            <div class="presence-dot" id="presence-dot"></div>
-            <span id="presence-text">PRESENT</span>
-          </div>
-        </div>
-        <div class="no-camera" id="no-camera" style="display:none">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/>
-          </svg>
-          <span style="font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:2px">CAMERA OFFLINE</span>
-        </div>
+    <div class="card">
+      <div class="card-hd"><span>PERFORMANCE</span><div class="card-hd-dot"></div></div>
+      <div class="mbox">
+        <div class="m"><div class="mv fast" id="mr">--</div><div class="ml">Response</div></div>
+        <div class="m"><div class="mv" id="mc">0</div><div class="ml">Commands</div></div>
+        <div class="m"><div class="mv" id="mu">00:00</div><div class="ml">Uptime</div></div>
+        <div class="m"><div class="mv" id="mi" style="font-size:13px">--</div><div class="ml">Intent</div></div>
       </div>
-
-      <!-- history log below camera -->
-      <div class="card-label" style="margin-top:16px">CONVERSATION LOG</div>
-      <div class="history-wrap" id="history-log"></div>
-    </div>
-
-    <!-- RESPONSE CARD -->
-    <div class="card response-card">
-      <div class="card-label">ARIA RESPONSE</div>
-      <div class="response-box" id="response-box">Waiting for input...</div>
-    </div>
-
-    <!-- COMMAND CARD -->
-    <div class="card command-card">
-      <div class="card-label">LAST COMMAND HEARD</div>
-      <div class="command-box" id="command-box">Listening for voice...</div>
-    </div>
-
-    <!-- METRICS CARD -->
-    <div class="card metrics-card">
-      <div class="card-label">PERFORMANCE</div>
-      <div class="metrics-grid">
-        <div class="metric">
-          <div class="metric-value fast" id="response-time">--</div>
-          <div class="metric-label">RESP TIME</div>
-        </div>
-        <div class="metric">
-          <div class="metric-value" id="total-commands">0</div>
-          <div class="metric-label">COMMANDS</div>
-        </div>
-        <div class="metric">
-          <div class="metric-value" id="uptime">00:00</div>
-          <div class="metric-label">UPTIME</div>
-        </div>
-        <div class="metric">
-          <div class="metric-value" id="intent-badge">--</div>
-          <div class="metric-label">INTENT</div>
-        </div>
-      </div>
-      <div class="time-bar-wrap">
-        <div class="time-bar-label">
-          <span>RESPONSE SPEED</span>
-          <span id="speed-label">--</span>
-        </div>
-        <div class="time-bar">
-          <div class="time-bar-fill" id="time-bar-fill"></div>
-        </div>
+      <div class="sbar">
+        <div class="sbar-hd"><span>SPEED</span><span id="sl" style="color:var(--g)">--</span></div>
+        <div class="sbar-track"><div class="sbar-fill" id="sf"></div></div>
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-hd"><span>MODULES</span><div class="card-hd-dot"></div></div>
+      <div class="modules">
+        <div class="mod" id="mb">BROWSER</div>
+        <div class="mod" id="ms">SYSTEM</div>
+        <div class="mod" id="me">EMAIL</div>
+        <div class="mod" id="mf">INFO</div>
+        <div class="mod" id="mw">WIFI</div>
+        <div class="mod" id="mv">VISION</div>
+      </div>
+    </div>
   </div>
 
-  <footer>ARIA · AI VOICE ASSISTANT FOR VISUALLY IMPAIRED · FINAL YEAR PROJECT · 2026</footer>
+  <!-- CENTER -->
+  <div class="center-panel">
+    <div class="card cam-card">
+      <div class="cam-header">
+        <div class="card-hd"><span>LIVE VISION</span><div class="card-hd-dot"></div></div>
+        <div style="font-size:10px;color:var(--t3);font-weight:500;letter-spacing:1px">EMOTION DETECTION · PRESENCE</div>
+      </div>
+      <div class="cam-body">
+        <video id="cf" autoplay muted playsinline></video>
+        <div class="cam-ui">
+          <div class="scan"></div>
+          <div class="co tl"></div><div class="co tr"></div>
+          <div class="co bl"></div><div class="co br"></div>
+          <div class="emo-badge" id="eb">😐 NEUTRAL</div>
+          <div class="pre-badge"><div class="pre-dot" id="pd"></div><span id="pt">PRESENT</span></div>
+        </div>
+        <div class="no-cam" id="nc">
+          <svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M15.75 10.5l4.72-4.72M3 3l18 18M6.75 6.75H4.5A1.5 1.5 0 003 8.25v7.5A1.5 1.5 0 004.5 17.25h10.5A1.5 1.5 0 0016.5 15.75v-1.5"/></svg>
+          CAMERA OFFLINE
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>CONVERSATION</span><div class="card-hd-dot"></div></div>
+      <div class="log-scroll" id="log"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="panel">
+    <div class="card">
+      <div class="card-hd"><span>ARIA RESPONSE</span><div class="card-hd-dot"></div></div>
+      <div class="resp-box" id="rb">Waiting for your voice...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>LAST COMMAND</span><div class="card-hd-dot"></div></div>
+      <div class="cmd-box"><span class="cmd-sym">›</span><span id="ct">Listening...</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><span>SYSTEM INFO</span><div class="card-hd-dot"></div></div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3)">
+          <span>Model</span><span style="color:var(--p3);font-family:'JetBrains Mono',monospace;font-size:10px">llama-3.1-8b-instant</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3)">
+          <span>STT</span><span style="color:var(--p3);font-family:'JetBrains Mono',monospace;font-size:10px">Google Speech</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3)">
+          <span>TTS</span><span style="color:var(--p3);font-family:'JetBrains Mono',monospace;font-size:10px">pyttsx3 Zira</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3)">
+          <span>Vision</span><span style="color:var(--p3);font-family:'JetBrains Mono',monospace;font-size:10px">DeepFace + YOLO</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t3)">
+          <span>Version</span><span style="color:var(--g);font-family:'JetBrains Mono',monospace;font-size:10px">v2.0 · 2026</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <span>ARIA v2.0 · AI Voice Assistant for the Visually Impaired · Final Year Project 2026</span>
+  <a href="https://github.com/Era-Of-Tharuna/ARIA-AI-Voice-Assistant" target="_blank">github.com/Era-Of-Tharuna/ARIA-AI-Voice-Assistant</a>
+</footer>
+
 </div>
-
 <script>
-// ── CLOCK ──
-function updateClock() {
-  const now  = new Date();
-  const h    = now.getHours().toString().padStart(2,'0');
-  const m    = now.getMinutes().toString().padStart(2,'0');
-  const s    = now.getSeconds().toString().padStart(2,'0');
-  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
-}
-setInterval(updateClock, 1000);
-updateClock();
+// CLOCK
+function tick(){const d=new Date();document.getElementById('clock').textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':')}
+setInterval(tick,1000);tick();
 
-// ── UPTIME ──
-const startTime = Date.now();
-setInterval(() => {
-  const elapsed = Math.floor((Date.now() - startTime) / 1000);
-  const m = Math.floor(elapsed / 60).toString().padStart(2,'0');
-  const s = (elapsed % 60).toString().padStart(2,'0');
-  document.getElementById('uptime').textContent = `${m}:${s}`;
-}, 1000);
+// UPTIME
+const t0=Date.now();
+setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);document.getElementById('mu').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
 
-// ── CAMERA ──
-const video   = document.getElementById('camera-feed');
-const noCam   = document.getElementById('no-camera');
+// CAMERA — try browser camera first, fallback to server stream
+const noCam = document.getElementById('nc');
+let camStarted = false;
 
-async function startCamera() {
+async function startBrowserCamera() {
+  // Replace img with video for browser camera
+  const camBody = document.querySelector('.cam-body');
+  const oldImg  = document.getElementById('cf');
+  
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-    video.srcObject = stream;
-    noCam.style.display  = 'none';
-    video.style.display  = 'block';
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    // create video element
+    const vid = document.createElement('video');
+    vid.id = 'cf';
+    vid.autoplay = true;
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+    vid.srcObject = stream;
+    camBody.replaceChild(vid, oldImg);
+    noCam.style.display = 'none';
+    camStarted = true;
+    console.log('Browser camera started');
   } catch(e) {
-    video.style.display  = 'none';
-    noCam.style.display  = 'flex';
-    console.log('Camera not available:', e);
+    console.log('Browser camera failed, trying server stream:', e);
+    tryServerStream();
   }
 }
-startCamera();
 
-// ── STATE ──
-let totalCommands = 0;
-let lastCommandTime = null;
+function tryServerStream() {
+  const camImg = document.getElementById('cf');
+  camImg.style.display = 'block';
+  let active = false;
 
-const emotions = {
-  'happy':    { emoji: '😄', label: 'HAPPY',    color: '#10b981' },
-  'sad':      { emoji: '😢', label: 'SAD',       color: '#60a5fa' },
-  'angry':    { emoji: '😠', label: 'ANGRY',     color: '#ef4444' },
-  'neutral':  { emoji: '😐', label: 'NEUTRAL',   color: '#94a3b8' },
-  'fear':     { emoji: '😨', label: 'ANXIOUS',   color: '#f59e0b' },
-  'surprise': { emoji: '😮', label: 'SURPRISED', color: '#a78bfa' },
-  'disgust':  { emoji: '😒', label: 'UNEASY',    color: '#fb923c' },
-};
+  async function pollFrame() {
+    try {
+      const r = await fetch('http://localhost:5500/frame', {signal: AbortSignal.timeout(1500)});
+      if (r.status === 200) {
+        const blob = await r.blob();
+        const url  = URL.createObjectURL(blob);
+        const prev = camImg.src;
+        camImg.src = url;
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        if (!active) { active = true; noCam.style.display = 'none'; }
+      } else {
+        noCam.style.display = 'flex'; camImg.style.display = 'none';
+      }
+    } catch { noCam.style.display = 'flex'; camImg.style.display = 'none'; }
+  }
+  setInterval(pollFrame, 200);
+}
 
-// ── STATUS UPDATE ──
-function setStatus(status) {
-  const el    = document.getElementById('status-text');
-  const bars  = document.querySelectorAll('.bar');
-  const core  = document.querySelector('.orb-core');
+// Start camera immediately
+startBrowserCamera();
 
-  el.className   = `status-text ${status}`;
-  const labels   = { idle:'STANDBY', listening:'LISTENING', speaking:'SPEAKING', thinking:'THINKING...' };
-  el.textContent = labels[status] || status.toUpperCase();
+// STATE
+let cmds=0;
+const EM={happy:{e:'😄',l:'HAPPY',c:'#10B981'},sad:{e:'😢',l:'SAD',c:'#60A5FA'},angry:{e:'😠',l:'ANGRY',c:'#EF4444'},neutral:{e:'😐',l:'NEUTRAL',c:'#94A3B8'},fear:{e:'😨',l:'ANXIOUS',c:'#F59E0B'},surprise:{e:'😮',l:'SURPRISED',c:'#A78BFA'},disgust:{e:'😒',l:'UNEASY',c:'#FB923C'}};
+const SC={idle:{l:'STANDBY',c:'#6366F1',bg:'linear-gradient(135deg,#6366F1,#3730A3)'},listening:{l:'LISTENING',c:'#06B6D4',bg:'linear-gradient(135deg,#06B6D4,#0E7490)'},speaking:{l:'SPEAKING',c:'#EC4899',bg:'linear-gradient(135deg,#EC4899,#BE185D)'},thinking:{l:'THINKING',c:'#F59E0B',bg:'linear-gradient(135deg,#F59E0B,#92400E)'}};
 
-  const colors = { idle:'#8b5cf6', listening:'#22d3ee', speaking:'#ec4899', thinking:'#f59e0b' };
-  core.style.background = `radial-gradient(circle at 35% 35%, ${colors[status]||'#8b5cf6'}, #4c1d95)`;
-  core.style.boxShadow  = `0 0 30px ${colors[status]||'#8b5cf6'}80, inset 0 0 20px rgba(255,255,255,0.1)`;
-
-  bars.forEach((b,i) => {
-    b.style.background = colors[status] || '#8b5cf6';
-    if (status === 'listening' || status === 'speaking') {
-      b.classList.add('active');
-      b.style.animationDuration = status === 'speaking' ? '0.4s' : '0.8s';
-    } else {
-      b.classList.remove('active');
-    }
+function setStatus(s){
+  const cfg=SC[s]||SC.idle;
+  const ol=document.getElementById('ol'),orb=document.getElementById('orb');
+  ol.className='orb-label '+(s||'');ol.textContent=cfg.l;
+  orb.style.background=cfg.bg;orb.style.boxShadow=`0 0 28px ${cfg.c}60`;
+  document.querySelectorAll('.wb').forEach(b=>{
+    b.style.background=cfg.c;
+    b.className='wb'+(s==='listening'||s==='speaking'?' on':'');
+    b.style.animationDuration=s==='speaking'?'0.3s':'0.7s';
   });
 }
 
-// ── UPDATE COMMAND ──
-function setCommand(text) {
-  document.getElementById('command-box').textContent = text;
-  lastCommandTime = Date.now();
-  totalCommands++;
-  document.getElementById('total-commands').textContent = totalCommands;
+function setEmotion(e){
+  const em=EM[e?.toLowerCase()]||EM.neutral;
+  const el=document.getElementById('eb');
+  el.textContent=`${em.e} ${em.l}`;el.style.borderColor=em.c+'50';el.style.color=em.c;
 }
 
-// ── UPDATE RESPONSE ──
-function setResponse(text, responseMs) {
-  const box = document.getElementById('response-box');
-  box.classList.add('typing');
-  box.textContent = '';
+function setPresence(p){
+  const dot=document.getElementById('pd'),txt=document.getElementById('pt');
+  dot.className='pre-dot'+(p?'':' away');
+  txt.textContent=p?'PRESENT':'AWAY';txt.style.color=p?'#10B981':'#EF4444';
+}
 
-  // typewriter effect
-  let i = 0;
-  const interval = setInterval(() => {
-    box.textContent += text[i];
-    i++;
-    if (i >= text.length) {
-      clearInterval(interval);
-      box.classList.remove('typing');
-    }
-  }, 18);
+function setIntent(intent){
+  const map={browser:'mb',system:'ms',email:'me',info:'mf',wifi:'mw',conversation:'mv'};
+  document.querySelectorAll('.mod').forEach(m=>m.classList.remove('active'));
+  const id=map[intent];if(id)document.getElementById(id)?.classList.add('active');
+  const sh={browser:'BROW',system:'SYS',email:'MAIL',info:'INFO',wifi:'WIFI',conversation:'CHAT'};
+  document.getElementById('mi').textContent=sh[intent]||'--';
+}
 
-  // update response time
-  if (responseMs !== undefined) {
-    const sec    = (responseMs / 1000).toFixed(2);
-    const rtEl   = document.getElementById('response-time');
-    const fillEl = document.getElementById('time-bar-fill');
-    const speedEl = document.getElementById('speed-label');
+function setCmd(t){
+  document.getElementById('ct').textContent=t;
+  cmds++;document.getElementById('mc').textContent=cmds;
+}
 
-    rtEl.textContent = sec + 's';
-
-    // color code: <1s green, 1-2s yellow, >2s red
-    if (responseMs < 1000) {
-      rtEl.className = 'metric-value fast';
-      fillEl.style.background = 'linear-gradient(90deg, #10b981, #8b5cf6)';
-      speedEl.textContent = 'FAST';
-      speedEl.style.color = '#10b981';
-    } else if (responseMs < 2000) {
-      rtEl.className = 'metric-value mid';
-      fillEl.style.background = 'linear-gradient(90deg, #f59e0b, #8b5cf6)';
-      speedEl.textContent = 'NORMAL';
-      speedEl.style.color = '#f59e0b';
-    } else {
-      rtEl.className = 'metric-value slow';
-      fillEl.style.background = 'linear-gradient(90deg, #ef4444, #8b5cf6)';
-      speedEl.textContent = 'SLOW';
-      speedEl.style.color = '#ef4444';
-    }
-
-    // fill bar proportionally (max 3s = 100%)
-    const pct = Math.min(100, (responseMs / 3000) * 100);
-    fillEl.style.width = pct + '%';
+function setResp(text,ms){
+  const box=document.getElementById('rb');
+  box.classList.add('typing');box.textContent='';
+  let i=0;const iv=setInterval(()=>{if(i>=text.length){clearInterval(iv);box.classList.remove('typing');return;}box.textContent+=text[i++];},15);
+  if(ms!==undefined){
+    const sec=(ms/1000).toFixed(2);
+    const el=document.getElementById('mr'),fill=document.getElementById('sf'),spd=document.getElementById('sl');
+    el.textContent=sec+'s';
+    const pct=Math.min(100,(ms/3000)*100);fill.style.width=pct+'%';
+    if(ms<1000){el.className='mv fast';fill.style.background='linear-gradient(90deg,#10B981,#06B6D4)';spd.textContent='FAST';spd.style.color='#10B981';}
+    else if(ms<2000){el.className='mv mid';fill.style.background='linear-gradient(90deg,#F59E0B,#D97706)';spd.textContent='NORMAL';spd.style.color='#F59E0B';}
+    else{el.className='mv slow';fill.style.background='linear-gradient(90deg,#EF4444,#B91C1C)';spd.textContent='SLOW';spd.style.color='#EF4444';}
   }
 }
 
-// ── UPDATE EMOTION ──
-function setEmotion(emotion) {
-  const e   = emotions[emotion.toLowerCase()] || emotions['neutral'];
-  const el  = document.getElementById('emotion-badge');
-  el.textContent   = `${e.emoji} ${e.label}`;
-  el.style.borderColor = e.color;
-  el.style.color       = e.color;
+function addLog(who,text){
+  const log=document.getElementById('log');
+  const now=new Date();
+  const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const d=document.createElement('div');d.className='log-item';
+  d.innerHTML=`<span class="lt">${time}</span><span class="lx ${who}">${text.slice(0,85)}${text.length>85?'…':''}</span>`;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;
 }
 
-// ── UPDATE PRESENCE ──
-function setPresence(present) {
-  const dot  = document.getElementById('presence-dot');
-  const text = document.getElementById('presence-text');
-  if (present) {
-    dot.className      = 'presence-dot';
-    text.textContent   = 'PRESENT';
-    text.style.color   = '#10b981';
-  } else {
-    dot.className      = 'presence-dot away';
-    text.textContent   = 'AWAY';
-    text.style.color   = '#ef4444';
-  }
+// POLL
+async function poll(){
+  try{
+    const r=await fetch('http://localhost:5500/state',{signal:AbortSignal.timeout(800)});
+    const d=await r.json();
+    if(d.status)setStatus(d.status);
+    if(d.emotion)setEmotion(d.emotion);
+    if(d.presence!==undefined)setPresence(d.presence);
+    if(d.intent)setIntent(d.intent);
+    if(d.command&&d.command!==window._lc){setCmd(d.command);addLog('u',d.command);window._lc=d.command;}
+    if(d.response&&d.response!==window._lr){setResp(d.response,d.response_ms);addLog('a',d.response);window._lr=d.response;}
+  }catch{}
 }
+setInterval(poll,500);
 
-// ── UPDATE INTENT ──
-function setIntent(intent) {
-  const el = document.getElementById('intent-badge');
-  const colors = {
-    conversation:'#a78bfa', system:'#22d3ee', browser:'#f59e0b',
-    email:'#10b981', info:'#60a5fa', wifi:'#fb923c'
-  };
-  el.textContent   = intent.toUpperCase().slice(0,4);
-  el.style.color   = colors[intent] || '#a78bfa';
-}
-
-// ── ADD TO HISTORY LOG ──
-function addHistory(who, text) {
-  const log  = document.getElementById('history-log');
-  const now  = new Date();
-  const time = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
-  const item = document.createElement('div');
-  item.className = 'history-item';
-  item.innerHTML = `
-    <span class="history-time">${time}</span>
-    <span class="history-text ${who}">${who === 'user' ? '👤' : '🤖'} ${text.slice(0,80)}${text.length>80?'...':''}</span>
-  `;
-  log.appendChild(item);
-  log.scrollTop = log.scrollHeight;
-}
-
-// ── POLL ARIA STATE from local server ──
-// aria_ui_server.py sends updates to port 5500
-async function pollState() {
-  try {
-    const res  = await fetch('http://localhost:5500/state', { signal: AbortSignal.timeout(800) });
-    const data = await res.json();
-
-    if (data.status)   setStatus(data.status);
-    if (data.emotion)  setEmotion(data.emotion);
-    if (data.presence !== undefined) setPresence(data.presence);
-    if (data.intent)   setIntent(data.intent);
-
-    if (data.command && data.command !== window._lastCmd) {
-      setCommand(data.command);
-      addHistory('user', data.command);
-      window._lastCmd = data.command;
-    }
-    if (data.response && data.response !== window._lastResp) {
-      setResponse(data.response, data.response_ms);
-      addHistory('aria', data.response);
-      window._lastResp = data.response;
-    }
-  } catch(e) {
-    // server not running — show demo mode
-  }
-}
-
-setInterval(pollState, 500);
-
-// ── DEMO MODE — animate UI when server not connected ──
-const demoCommands  = ["open github","what time is it","weather in Chennai","volume up","play songs","I'm bored","search AI news"];
-const demoResponses = ["Sure! Opening GitHub right now.", "It's 10:30 PM. Time flies!", "Chennai is 32°C and sunny. Stay hydrated!", "Volume is now 60 percent.", "Searching YouTube for songs!", "Aw, come on! Let's play a game or something.", "Here are the top 5 AI news results."];
-const demoEmotions  = ["happy","neutral","sad","surprise","neutral","happy","neutral"];
-const demoIntents   = ["system","info","info","system","browser","conversation","browser"];
-let demoIndex = 0;
-
-function runDemo() {
-  const i = demoIndex % demoCommands.length;
+// DEMO
+const DC=['open github','weather in Chennai','play Yaariyan','volume up','read my emails','what time is it'];
+const DR=["Sure! Pulling up GitHub for you right now.","Chennai is 33°C and sunny today. Stay hydrated!","Searching YouTube for Yaariyan. Found 5 videos.","There you go, turned it up a notch!","You have 3 emails. Let me summarize them.","It's 2:41 PM. Afternoon already!"];
+const DE=['neutral','neutral','happy','happy','neutral','neutral'];
+const DI=['browser','info','browser','system','email','info'];
+let di=0;
+function demo(){
+  const i=di%DC.length;
   setStatus('listening');
-  setTimeout(() => {
-    setCommand(demoCommands[i]);
-    addHistory('user', demoCommands[i]);
-    setStatus('thinking');
-    setIntent(demoIntents[i]);
-    const t0 = Date.now();
-    setTimeout(() => {
-      const ms = Date.now() - t0 + Math.random() * 300;
-      setResponse(demoResponses[i], ms);
-      addHistory('aria', demoResponses[i]);
-      setEmotion(demoEmotions[i]);
-      setStatus('speaking');
-      setTimeout(() => setStatus('idle'), 2000);
-    }, 600 + Math.random() * 400);
-  }, 1500);
-  demoIndex++;
+  setTimeout(()=>{
+    setCmd(DC[i]);addLog('u',DC[i]);setStatus('thinking');setIntent(DI[i]);
+    setTimeout(()=>{
+      const ms=400+Math.random()*600;
+      setResp(DR[i],ms);addLog('a',DR[i]);setEmotion(DE[i]);setStatus('speaking');
+      setTimeout(()=>setStatus('idle'),2000);
+    },400+Math.random()*300);
+  },1200);
+  di++;
 }
-
-// start demo after 2s if no server
-setTimeout(() => {
-  fetch('http://localhost:5500/state').catch(() => {
-    setInterval(runDemo, 5000);
-    runDemo();
-  });
-}, 2000);
+setTimeout(()=>{fetch('http://localhost:5500/state').catch(()=>{setInterval(demo,5000);demo();});},2000);
 </script>
 </body>
 </html>

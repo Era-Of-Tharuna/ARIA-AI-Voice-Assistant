@@ -1,6 +1,7 @@
 import os
 import subprocess
 import time
+import requests
 from aria_brain import speak, listen, reset_proactive_timer
 
 # ══════════════════════════════════════════
@@ -54,12 +55,20 @@ def get_wifi_status():
         )
         output = result.stdout
         if "connected" in output.lower():
+            ssid     = ""
+            signal   = ""
+            speed    = ""
             for line in output.splitlines():
                 if "SSID" in line and "BSSID" not in line:
-                    ssid = line.split(":")[1].strip()
-                    speak(f"Wi-Fi is connected to {ssid}.")
-                    return
-            speak("Wi-Fi is connected.")
+                    ssid   = line.split(":", 1)[1].strip()
+                if "Signal" in line:
+                    signal = line.split(":", 1)[1].strip()
+                if "Receive rate" in line or "Transmit rate" in line:
+                    speed  = line.split(":", 1)[1].strip()
+            msg = f"Wi-Fi is connected to {ssid}." if ssid else "Wi-Fi is connected."
+            if signal:
+                msg += f" Signal strength is {signal}."
+            speak(msg)
         elif "disconnected" in output.lower():
             speak("Wi-Fi is disconnected.")
         else:
@@ -78,7 +87,7 @@ def list_wifi_networks():
         networks = []
         for line in result.stdout.splitlines():
             if "SSID" in line and "BSSID" not in line:
-                ssid = line.split(":")[1].strip()
+                ssid = line.split(":", 1)[1].strip()
                 if ssid:
                     networks.append(ssid)
         networks = networks[:5]
@@ -87,6 +96,7 @@ def list_wifi_networks():
             for i, n in enumerate(networks, 1):
                 speak(f"Network {i}. {n}")
                 time.sleep(0.2)
+            speak("Say connect to and the network name to join one.")
         else:
             speak("No networks found nearby.")
     except Exception as e:
@@ -161,6 +171,49 @@ def disconnect_wifi():
         speak("Sorry, couldn't disconnect Wi-Fi.")
 
 # ══════════════════════════════════════════
+# INTERNET SPEED TEST
+# ══════════════════════════════════════════
+def check_internet_speed():
+    try:
+        speak("Testing your internet speed. This will take a few seconds.")
+        # measure download speed using a small test file
+        start = time.time()
+        response = requests.get(
+            "https://speed.cloudflare.com/__down?bytes=1000000",
+            timeout=15, stream=True
+        )
+        total = 0
+        for chunk in response.iter_content(chunk_size=8192):
+            total += len(chunk)
+        elapsed  = time.time() - start
+        speed_mb = round((total / elapsed) / 125000, 2)  # bytes to Mbps
+
+        if speed_mb > 10:
+            quality = "fast"
+        elif speed_mb > 2:
+            quality = "moderate"
+        else:
+            quality = "slow"
+
+        speak(f"Your download speed is about {speed_mb} Mbps. That's {quality}.")
+
+    except requests.ConnectionError:
+        speak("No internet connection detected.")
+    except Exception as e:
+        speak("Sorry, couldn't test internet speed.")
+        print(f"Speed test error: {e}")
+
+# ══════════════════════════════════════════
+# CHECK INTERNET CONNECTION
+# ══════════════════════════════════════════
+def check_internet():
+    try:
+        requests.get("https://www.google.com", timeout=5)
+        speak("Internet connection is working fine.")
+    except:
+        speak("No internet connection right now.")
+
+# ══════════════════════════════════════════
 # COMMAND ROUTER
 # ══════════════════════════════════════════
 def handle_wifi_command(command):
@@ -175,6 +228,14 @@ def handle_wifi_command(command):
                               "switch off wifi", "stop wifi", "turn off wi-fi",
                               "disable wi-fi", "switch off wi-fi"]):
         wifi_off(); return True
+
+    if any(w in c for w in ["speed test", "internet speed", "how fast is my internet",
+                              "test speed", "check speed"]):
+        check_internet_speed(); return True
+
+    if any(w in c for w in ["check internet", "is internet working", "do i have internet",
+                              "am i online", "internet working"]):
+        check_internet(); return True
 
     if any(w in c for w in ["wifi status", "wi-fi status", "check wifi", "check wi-fi",
                               "is wifi on", "wifi connected", "am i connected",
@@ -206,7 +267,7 @@ def handle_wifi_command(command):
 # MAIN
 # ══════════════════════════════════════════
 if __name__ == "__main__":
-    speak("ARIA Wi-Fi control ready. Say wifi on, wifi off, wifi status, list networks, or connect to a network.")
+    speak("ARIA Wi-Fi control ready.")
     while True:
         command = listen("Listening.")
         if not command:
@@ -216,4 +277,4 @@ if __name__ == "__main__":
             break
         handled = handle_wifi_command(command)
         if not handled:
-            speak("Try: wifi on, wifi off, wifi status, list networks, or connect to network name.")
+            speak("Try: wifi on, wifi off, wifi status, list networks, connect to network, or internet speed test.")

@@ -1,23 +1,13 @@
-"""
-ARIA UI Server — serves HTML dashboard + bridges main.py state
-"""
 import json
 import time
 import os
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
-# ══════════════════════════════════════════
-# SHARED STATE
-# ══════════════════════════════════════════
 state = {
-    "status":      "idle",
-    "emotion":     "neutral",
-    "presence":    True,
-    "command":     "",
-    "response":    "",
-    "response_ms": 0,
-    "intent":      "conversation"
+    "status": "idle", "emotion": "neutral", "presence": True,
+    "command": "", "response": "", "response_ms": 0,
+    "intent": "conversation", "frame": ""
 }
 _lock = threading.Lock()
 
@@ -25,9 +15,10 @@ def update_state(**kwargs):
     with _lock:
         state.update(kwargs)
 
-# ══════════════════════════════════════════
-# HTTP SERVER
-# ══════════════════════════════════════════
+def update_frame(frame_b64):
+    with _lock:
+        state["frame"] = frame_b64
+
 HTML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aria_ui.html")
 
 class ARIAHandler(BaseHTTPRequestHandler):
@@ -42,7 +33,27 @@ class ARIAHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
 
-        elif self.path == '/' or self.path == '/index.html':
+        elif self.path == '/frame':
+            with _lock:
+                frame_data = state.get("frame", "")
+            if frame_data:
+                try:
+                    import base64
+                    img_bytes = base64.b64decode(frame_data)
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'image/jpeg')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.send_header('Content-Length', len(img_bytes))
+                    self.end_headers()
+                    self.wfile.write(img_bytes)
+                except:
+                    self.send_response(204)
+                    self.end_headers()
+            else:
+                self.send_response(204)
+                self.end_headers()
+
+        elif self.path in ['/', '/index.html']:
             try:
                 with open(HTML_PATH, 'rb') as f:
                     content = f.read()
@@ -59,42 +70,26 @@ class ARIAHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def log_message(self, format, *args):
-        pass  # silence logs
+        pass
+
+    def handle_error(self, request, client_address):
+        pass
 
 def start_server(port=5500):
     server = HTTPServer(('localhost', port), ARIAHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    print(f"✅ ARIA UI Server running at http://localhost:{port}")
+    print(f"✅ UI Server running at http://localhost:{port}")
     return server
 
-# ══════════════════════════════════════════
-# HOOK FUNCTIONS
-# ══════════════════════════════════════════
-def on_listening():
-    update_state(status="listening")
+def on_listening():  update_state(status="listening")
+def on_speaking(t):  update_state(status="speaking", response=t)
+def on_thinking():   update_state(status="thinking")
+def on_idle():       update_state(status="idle")
+def on_command(t, intent="conversation"): update_state(command=t, intent=intent, status="thinking")
+def on_response(t, ms=0): update_state(response=t, response_ms=ms, status="speaking")
+def on_emotion(emotion, presence=True): update_state(emotion=emotion, presence=presence)
 
-def on_speaking(text):
-    update_state(status="speaking", response=text)
-
-def on_thinking():
-    update_state(status="thinking")
-
-def on_idle():
-    update_state(status="idle")
-
-def on_command(text, intent="conversation"):
-    update_state(command=text, intent=intent, status="thinking")
-
-def on_response(text, response_ms=0):
-    update_state(response=text, response_ms=response_ms, status="speaking")
-
-def on_emotion(emotion, presence=True):
-    update_state(emotion=emotion, presence=presence)
-
-# ══════════════════════════════════════════
-# MAIN
-# ══════════════════════════════════════════
 if __name__ == "__main__":
     start_server()
     print("Open http://localhost:5500 in Chrome")
