@@ -7,7 +7,7 @@ import screen_brightness_control as sbc
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-from aria_brain import speak, listen, aria_respond, reset_proactive_timer
+from aria_brain import speak, listen, reset_proactive_timer
 
 # ══════════════════════════════════════════
 # VOLUME
@@ -95,14 +95,23 @@ def get_brightness():
         speak("Sorry, couldn't get brightness.")
 
 # ══════════════════════════════════════════
-# OPEN IN CHROME
+# OPEN IN CHROME — uses browser.py driver
+# No double open — just one clean call
 # ══════════════════════════════════════════
-def chrome(url):
-    os.system(f'start chrome "{url}"')
-    time.sleep(1)
+def chrome(url, label=""):
+    try:
+        from browser import safe_get, page_summary
+        if label:
+            speak(f"Opening {label}.")
+        if safe_get(url):
+            page_summary()
+    except Exception as e:
+        print(f"Chrome open error: {e}")
+        os.system(f'start chrome "{url}"')
+        time.sleep(2)
 
 # ══════════════════════════════════════════
-# PICK FROM LIST — FIXED mic bug
+# PICK FROM LIST
 # ══════════════════════════════════════════
 def pick_from_list(results):
     speak(f"I found {len(results)} matches.")
@@ -113,10 +122,9 @@ def pick_from_list(results):
         speak(f"Option {idx}. {name}")
         time.sleep(0.3)
 
-    speak("Which one should I open? Say one, two, three, four, or five.")
-    time.sleep(1.2)  # wait for TTS to fully finish
-
-    choice = listen(timeout=10)  # use aria_brain listen — reliable
+    speak("Which one? Say one, two, three, four, or five.")
+    time.sleep(1.5)
+    choice = listen(timeout=10)
     if not choice:
         speak("Didn't catch that. Opening the first option.")
         choice = ""
@@ -154,14 +162,14 @@ def open_app(app_name=None):
             ("bolt",):                                 ("https://bolt.new", "Bolt"),
             ("aicte",):                                ("https://aicte-india.org", "AICTE"),
             ("chatfuel",):                             ("https://dashboard.chatfuel.com", "Chatfuel"),
-            ("computer vision","annotation","cvat"):   ("https://app.cvat.ai", "Computer Vision Annotation Tool"),
+            ("computer vision","annotation","cvat"):   ("https://app.cvat.ai", "CVAT"),
             ("cybrary",):                              ("https://app.cybrary.it", "Cybrary"),
             ("hackerrank","hacker rank"):              ("https://hackerrank.com/dashboard", "HackerRank"),
-            ("devpost","dev post","deaf post"):        ("https://devpost.com", "Devpost"),
+            ("devpost","dev post"):                    ("https://devpost.com", "Devpost"),
             ("fiverr","fiber","fiver"):                ("https://fiverr.com", "Fiverr"),
             ("freecodecamp","free code camp"):         ("https://freecodecamp.org", "freeCodeCamp"),
             ("github","git hub","get hub"):            ("https://github.com", "GitHub"),
-            ("hack the box","hackthebox","hack box"):  ("https://hackthebox.com", "Hack The Box"),
+            ("hack the box","hackthebox"):             ("https://hackthebox.com", "Hack The Box"),
             ("hack2skill","hack to skill"):            ("https://hack2skill.com", "Hack2skill"),
             ("irctc","train ticket","railway"):        ("https://www.irctc.co.in", "IRCTC"),
             ("jupyter","jupyterlab","jupiter"):        ("https://jupyter.org/try-jupyter/lab/", "JupyterLite"),
@@ -172,7 +180,7 @@ def open_app(app_name=None):
             ("oracle","mylearn"):                      ("https://mylearn.oracle.com", "Oracle MyLearn"),
             ("reddit",):                               ("https://reddit.com", "Reddit"),
             ("replit","repl it"):                      ("https://replit.com", "Replit"),
-            ("strivers","striver","a2z dsa"):          ("https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2/", "Strivers A2Z DSA"),
+            ("strivers","striver","a2z dsa"):          ("https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2/", "Strivers A2Z"),
             ("unstop",):                               ("https://unstop.com", "Unstop"),
             ("colab","google colab","collab"):         ("https://colab.research.google.com", "Google Colab"),
             ("coursera","course era"):                 ("https://coursera.org", "Coursera"),
@@ -182,9 +190,10 @@ def open_app(app_name=None):
             ("gmail","my mail","g mail"):              ("https://mail.google.com", "Gmail"),
             ("stackoverflow","stack overflow"):        ("https://stackoverflow.com", "Stack Overflow"),
             ("chatgpt","chat gpt"):                    ("https://chat.openai.com", "ChatGPT"),
+            ("gemini",):                               ("https://gemini.google.com", "Gemini"),
             ("linkedin","linked in"):                  ("https://linkedin.com", "LinkedIn"),
-            ("spotify web","open spotify"):            ("https://open.spotify.com", "Spotify"),
-            ("whatsapp web","whatsapp"):               ("https://web.whatsapp.com", "WhatsApp Web"),
+            ("spotify",):                              ("https://open.spotify.com", "Spotify"),
+            ("whatsapp",):                             ("https://web.whatsapp.com", "WhatsApp Web"),
             ("google drive","drive"):                  ("https://drive.google.com", "Google Drive"),
             ("google docs","docs"):                    ("https://docs.google.com", "Google Docs"),
             ("google sheets","sheets"):                ("https://sheets.google.com", "Google Sheets"),
@@ -193,36 +202,35 @@ def open_app(app_name=None):
 
         for keywords, (url, label) in sites.items():
             if any(w in n for w in keywords):
-                speak(f"Opening {label}.")
-                chrome(url)
+                chrome(url, label)
                 return
 
         # ── Installed apps ──
         apps = {
-            ("kiro",):                          r'"C:\Users\bhava\AppData\Local\Programs\Kiro\Kiro.exe"',
-            ("vs code","vscode","visual studio"):r'"C:\Users\bhava\AppData\Local\Programs\Microsoft VS Code\Code.exe"',
-            ("docker",):                        r'"C:\Program Files\Docker\Docker\Docker Desktop.exe"',
-            ("notepad","note pad"):             "notepad.exe",
-            ("calculator","calc"):              "calc.exe",
-            ("paint",):                         "mspaint.exe",
-            ("chrome","google chrome"):         "chrome.exe",
-            ("edge","microsoft edge"):          "msedge.exe",
-            ("file explorer","explorer"):       "explorer.exe",
-            ("task manager",):                  "taskmgr.exe",
-            ("cmd","command prompt","terminal"): "cmd.exe",
-            ("settings",):                      "ms-settings:",
-            ("camera",):                        "microsoft.windows.camera:",
-            ("control panel",):                 "control.exe",
-            ("anydesk",):                       "anydesk.exe",
-            ("vlc",):                           "vlc.exe",
-            ("discord",):                       "discord.exe",
-            ("zoom",):                          "zoom.exe",
-            ("git bash","gitbash"):             "git-bash.exe",
-            ("snipping","snip"):                "snippingtool.exe",
-            ("word","ms word"):                 "winword.exe",
-            ("excel","ms excel"):               "excel.exe",
-            ("powerpoint","power point","ppt"): "powerpnt.exe",
-            ("power bi","powerbi"):             "PBIDesktop.exe",
+            ("kiro",):                           r'"C:\Users\bhava\AppData\Local\Programs\Kiro\Kiro.exe"',
+            ("vs code","vscode","visual studio"): r'"C:\Users\bhava\AppData\Local\Programs\Microsoft VS Code\Code.exe"',
+            ("docker",):                         r'"C:\Program Files\Docker\Docker\Docker Desktop.exe"',
+            ("notepad","note pad"):              "notepad.exe",
+            ("calculator","calc"):               "calc.exe",
+            ("paint",):                          "mspaint.exe",
+            ("chrome","google chrome"):          "chrome.exe",
+            ("edge","microsoft edge"):           "msedge.exe",
+            ("file explorer","explorer"):        "explorer.exe",
+            ("task manager",):                   "taskmgr.exe",
+            ("cmd","command prompt","terminal"):  "cmd.exe",
+            ("settings",):                       "ms-settings:",
+            ("camera",):                         "microsoft.windows.camera:",
+            ("control panel",):                  "control.exe",
+            ("anydesk",):                        "anydesk.exe",
+            ("vlc",):                            "vlc.exe",
+            ("discord",):                        "discord.exe",
+            ("zoom",):                           "zoom.exe",
+            ("git bash","gitbash"):              "git-bash.exe",
+            ("snipping","snip"):                 "snippingtool.exe",
+            ("word","ms word"):                  "winword.exe",
+            ("excel","ms excel"):                "excel.exe",
+            ("powerpoint","power point","ppt"):  "powerpnt.exe",
+            ("power bi","powerbi"):              "PBIDesktop.exe",
         }
 
         for keywords, exe in apps.items():
@@ -234,7 +242,7 @@ def open_app(app_name=None):
                     subprocess.Popen(exe, shell=True)
                 return
 
-        # ── File search as last resort ──
+        # ── File search ──
         speak(f"Let me search your files for {n}.")
         results = []
         search_paths = [
@@ -247,9 +255,7 @@ def open_app(app_name=None):
             if not os.path.exists(base):
                 continue
             try:
-                matches = glob.glob(
-                    os.path.join(base, "**", f"*{n}*"), recursive=True
-                )
+                matches = glob.glob(os.path.join(base, "**", f"*{n}*"), recursive=True)
                 results.extend([m for m in matches if m not in results])
             except:
                 continue
@@ -301,20 +307,24 @@ def close_app(app_name=None):
 # ══════════════════════════════════════════
 # SCREENSHOT
 # ══════════════════════════════════════════
-def take_screenshot():
+def take_screenshot(share_to=None):
     try:
         import pyautogui
-        screenshot = pyautogui.screenshot()
         path = os.path.expanduser("~\\Pictures\\aria_screenshot.png")
+        screenshot = pyautogui.screenshot()
         screenshot.save(path)
-        speak(f"Screenshot saved to your Pictures folder.")
+        speak("Screenshot saved to your Pictures folder.")
+        if share_to:
+            from browser import whatsapp_send_screenshot
+            whatsapp_send_screenshot(share_to)
+        return path
     except:
-        # fallback to snipping tool
         try:
             subprocess.Popen("snippingtool /clip", shell=True)
-            speak("Opening snipping tool. Select the area you want to capture.")
+            speak("Opening snipping tool.")
         except:
             speak("Sorry, I couldn't take a screenshot.")
+        return None
 
 # ══════════════════════════════════════════
 # SYSTEM INFO
@@ -393,8 +403,15 @@ def handle_system_command(command):
         get_brightness(); return True
 
     # screenshot
-    if any(w in c for w in ["screenshot","take screenshot","capture screen","snap"]):
-        take_screenshot(); return True
+    if "screenshot" in c or "capture screen" in c or "snap" in c:
+        # check if user wants to share it
+        share = None
+        if "send to" in c or "share to" in c or "whatsapp" in c:
+            for phrase in ["send to", "share to", "send screenshot to"]:
+                if phrase in c:
+                    share = c.split(phrase)[-1].strip()
+                    break
+        take_screenshot(share); return True
 
     # open app
     if any(w in c for w in ["open","launch","start","run","go to","show"]):
@@ -406,9 +423,9 @@ def handle_system_command(command):
         return True
 
     # close app
-    if any(w in c for w in ["close","kill","exit app","terminate","shut"]):
+    if any(w in c for w in ["close","kill","exit app","terminate"]):
         app = c
-        for w in ["close","kill","exit app","terminate","shut","please","app","application"]:
+        for w in ["close","kill","exit app","terminate","please","app","application"]:
             app = app.replace(w, "").strip()
         close_app(app if len(app) > 1 else None)
         return True
